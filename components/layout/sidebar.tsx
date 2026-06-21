@@ -11,6 +11,8 @@ import {
   ChevronRight,
   Shield,
   X,
+  Building2,
+  CreditCard,
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -54,6 +56,8 @@ const nav: NavItem[] = [
       { label: "Scoring", href: "/settings/leads/scoring", roles: ["ADMIN"] },
       { label: "Notifications", href: "/settings/notifications" },
       { label: "Email Config", href: "/settings/email", roles: ["ADMIN"] },
+      { label: "Subscription", href: "/settings/subscription", roles: ["ADMIN"] },
+      { label: "Integrations", href: "/settings/integrations", roles: ["ADMIN"] },
     ],
   },
 ];
@@ -62,6 +66,7 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
   const pathname = usePathname();
   const { data: session } = useSession();
   const role = session?.user.role ?? "";
+  const isSuperAdmin = session?.user.isSuperAdmin ?? false;
 
   const [open, setOpen] = useState<Record<string, boolean>>({ Leads: true, Settings: false });
 
@@ -163,14 +168,57 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
         })}
       </nav>
 
+      {/* Super Admin section */}
+      {isSuperAdmin && (
+        <div className="px-3 pb-2 border-t border-gray-700 pt-3 space-y-0.5">
+          <p className="px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Super Admin</p>
+          {[
+            { label: "Dashboard", href: "/super-admin", exact: true },
+            { label: "Organizations", href: "/super-admin/organizations" },
+            { label: "Users", href: "/super-admin/users" },
+            { label: "Plans", href: "/super-admin/plans" },
+          ].map(({ label, href, exact }) => {
+            const active = exact ? pathname === href : pathname.startsWith(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                onClick={handleNavClick}
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
+                  active
+                    ? "bg-purple-700 text-white"
+                    : "text-purple-400 hover:bg-gray-800 hover:text-purple-300"
+                )}
+              >
+                <Building2 className="w-4 h-4 shrink-0" />
+                {label}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+
       {/* Role badge at bottom */}
       {role && (
         <div className="px-4 py-3 border-t border-gray-700">
           <div className="flex items-center gap-2 text-xs text-gray-400">
-            <Shield className="w-3.5 h-3.5 shrink-0" />
-            <span className="capitalize">{role.toLowerCase()}</span>
+            {isSuperAdmin ? (
+              <Building2 className="w-3.5 h-3.5 shrink-0 text-purple-400" />
+            ) : (
+              <Shield className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span className="capitalize">
+              {isSuperAdmin ? "Super Admin" : role.toLowerCase()}
+            </span>
           </div>
           <p className="text-xs text-gray-500 mt-0.5 truncate">{session?.user.email}</p>
+          {session?.user.organizationName && !isSuperAdmin && (
+            <p className="text-xs text-gray-600 mt-0.5 truncate flex items-center gap-1">
+              <CreditCard className="w-3 h-3 shrink-0" />
+              {session.user.organizationName}
+            </p>
+          )}
         </div>
       )}
     </aside>

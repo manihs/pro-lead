@@ -174,13 +174,22 @@ export default function FollowUpDashboard() {
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
-    const [overdue, today, upcoming] = await Promise.all([
-      fetch("/api/followups?range=overdue").then((r) => r.json()),
-      fetch("/api/followups?range=today").then((r) => r.json()),
-      fetch("/api/followups?range=upcoming").then((r) => r.json()),
-    ]);
-    setStats({ overdue, today, upcoming });
-    setLoading(false);
+    try {
+      const [overdue, today, upcoming] = await Promise.all([
+        fetch("/api/followups?range=overdue").then((r) => (r.ok ? r.json() : null)),
+        fetch("/api/followups?range=today").then((r) => (r.ok ? r.json() : null)),
+        fetch("/api/followups?range=upcoming").then((r) => (r.ok ? r.json() : null)),
+      ]);
+      setStats({
+        overdue: Array.isArray(overdue) ? overdue : [],
+        today: Array.isArray(today) ? today : [],
+        upcoming: Array.isArray(upcoming) ? upcoming : [],
+      });
+    } catch {
+      // leave stats as empty arrays
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);

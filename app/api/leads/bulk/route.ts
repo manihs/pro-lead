@@ -7,6 +7,8 @@ import { bulkUploadRowSchema } from "@/lib/validations/lead";
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const body = await req.json();
   const rows: unknown[] = body.rows;
@@ -16,8 +18,8 @@ export async function POST(req: NextRequest) {
   }
 
   const [sources, statuses] = await Promise.all([
-    prisma.leadSource.findMany({ select: { id: true, name: true } }),
-    prisma.leadStatus.findMany({ select: { id: true, name: true } }),
+    prisma.leadSource.findMany({ where: { organizationId: orgId }, select: { id: true, name: true } }),
+    prisma.leadStatus.findMany({ where: { organizationId: orgId }, select: { id: true, name: true } }),
   ]);
 
   const sourceMap = new Map(sources.map((s: { name: string; id: string }) => [s.name.toLowerCase(), s.id]));
@@ -26,7 +28,7 @@ export async function POST(req: NextRequest) {
   const errors: { row: number; error: string }[] = [];
   const valid: {
     firstName: string; lastName: string; email?: string; phone?: string;
-    company?: string; createdById: string; sourceId?: string; statusId?: string;
+    company?: string; createdById: string; sourceId?: string; statusId?: string; organizationId: string;
   }[] = [];
 
   for (let i = 0; i < rows.length; i++) {
@@ -38,6 +40,7 @@ export async function POST(req: NextRequest) {
     const { source, status, ...rest } = parsed.data;
     valid.push({
       ...rest,
+      organizationId: orgId,
       createdById: session.user.id,
       sourceId: source ? (sourceMap.get(source.toLowerCase()) ?? undefined) as string | undefined : undefined,
       statusId: status ? (statusMap.get(status.toLowerCase()) ?? undefined) as string | undefined : undefined,

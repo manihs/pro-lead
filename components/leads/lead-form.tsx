@@ -36,14 +36,18 @@ export default function LeadForm({ initialData, leadId, onSaved }: Props) {
 
   useEffect(() => {
     Promise.all([
-      fetch("/api/settings/sources").then((r) => r.json()),
-      fetch("/api/settings/statuses").then((r) => r.json()),
-      fetch("/api/settings/labels").then((r) => r.json()),
-      fetch("/api/settings/products").then((r) => r.json()),
-      fetch("/api/users").then((r) => r.json()).catch(() => []),
+      fetch("/api/settings/sources").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/settings/statuses").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/settings/labels").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/settings/products").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/users").then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ]).then(([s, st, l, p, u]) => {
-      setSources(s); setStatuses(st); setLabels(l); setProducts(p); setUsers(u);
-    });
+      setSources(Array.isArray(s) ? s : []);
+      setStatuses(Array.isArray(st) ? st : []);
+      setLabels(Array.isArray(l) ? l : []);
+      setProducts(Array.isArray(p) ? p : []);
+      setUsers(Array.isArray(u) ? u : []);
+    }).catch(() => {});
   }, []);
 
   const set = (key: string, val: unknown) => setForm((f) => ({ ...f, [key]: val }));
@@ -60,7 +64,7 @@ export default function LeadForm({ initialData, leadId, onSaved }: Props) {
     });
 
     if (!res.ok) {
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       setError(data.error?.message ?? "Failed to save lead");
       setLoading(false);
       return;

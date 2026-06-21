@@ -53,10 +53,14 @@ export default function LeadsTable() {
 
   useEffect(() => {
     Promise.all([
-      fetch("/api/settings/sources").then((r) => r.json()),
-      fetch("/api/settings/statuses").then((r) => r.json()),
-      fetch("/api/settings/labels").then((r) => r.json()),
-    ]).then(([s, st, l]) => { setSources(s); setStatuses(st); setLabels(l); });
+      fetch("/api/settings/sources").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/settings/statuses").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/settings/labels").then((r) => (r.ok ? r.json() : null)),
+    ]).then(([s, st, l]) => {
+      setSources(Array.isArray(s) ? s : []);
+      setStatuses(Array.isArray(st) ? st : []);
+      setLabels(Array.isArray(l) ? l : []);
+    }).catch(() => {});
   }, []);
 
   const fetchLeads = useCallback(async () => {
@@ -71,12 +75,17 @@ export default function LeadsTable() {
       sortBy: filters.sortBy,
       sortDir: filters.sortDir,
     });
-    const res = await fetch(`/api/leads?${params}`);
-    const data = await res.json();
-    setLeads(data.leads ?? []);
-    setTotal(data.total ?? 0);
-    setTotalPages(data.totalPages ?? 1);
-    setLoading(false);
+    try {
+      const res = await fetch(`/api/leads?${params}`);
+      const data = res.ok ? await res.json() : {};
+      setLeads(Array.isArray(data.leads) ? data.leads : []);
+      setTotal(data.total ?? 0);
+      setTotalPages(data.totalPages ?? 1);
+    } catch {
+      setLeads([]);
+    } finally {
+      setLoading(false);
+    }
   }, [page, limit, filters]);
 
   useEffect(() => { fetchLeads(); }, [fetchLeads]);

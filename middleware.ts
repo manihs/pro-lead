@@ -11,14 +11,22 @@ export default withAuth(
       return NextResponse.redirect(new URL("/change-password", req.url));
     }
 
+    // Super admin routes — only isSuperAdmin may access
+    if (pathname.startsWith("/super-admin") || pathname.startsWith("/api/super-admin")) {
+      if (!token?.isSuperAdmin) {
+        return NextResponse.redirect(new URL("/dashboard", req.url));
+      }
+      return NextResponse.next();
+    }
+
     // Admin-only routes
     const adminOnly = ["/settings/team", "/settings/email", "/api/team"];
     if (adminOnly.some((p) => pathname.startsWith(p)) && token?.role !== "ADMIN") {
       return NextResponse.redirect(new URL("/dashboard", req.url));
     }
 
-    // Settings routes: ADMIN only (sources, statuses, products, labels, scoring, notifications)
-    if (pathname.startsWith("/settings") && !pathname.startsWith("/settings/team") && token?.role === "SALES") {
+    // Settings routes: SALES cannot access
+    if (pathname.startsWith("/settings") && token?.role === "SALES") {
       return NextResponse.redirect(new URL("/dashboard", req.url));
     }
 
@@ -33,6 +41,6 @@ export default withAuth(
 
 export const config = {
   matcher: [
-    "/((?!login|forgot-password|reset-password|api/auth|_next|favicon.ico).*)",
+    "/((?!login|register|forgot-password|reset-password|api/auth|api/public|_next|favicon.ico).*)",
   ],
 };

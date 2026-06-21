@@ -9,6 +9,9 @@ declare module "next-auth" {
       image?: string | null;
       role: string;
       mustResetPassword: boolean;
+      isSuperAdmin: boolean;
+      organizationId: string | null;
+      organizationName: string | null;
     };
   }
 
@@ -16,6 +19,9 @@ declare module "next-auth" {
     id: string;
     role: string;
     mustResetPassword: boolean;
+    isSuperAdmin: boolean;
+    organizationId: string | null;
+    organizationName: string | null;
   }
 }
 
@@ -24,5 +30,8 @@ declare module "next-auth/jwt" {
     id: string;
     role: string;
     mustResetPassword: boolean;
+    isSuperAdmin: boolean;
+    organizationId: string | null;
+    organizationName: string | null;
   }
 }

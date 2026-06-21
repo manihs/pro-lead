@@ -14,6 +14,8 @@ const createSchema = z.object({
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const { searchParams } = req.nextUrl;
   const leadId = searchParams.get("leadId");
@@ -29,7 +31,10 @@ export async function GET(req: NextRequest) {
 
   const where: Record<string, unknown> = {
     isCompleted: false,
+    lead: { organizationId: orgId },
     ...(leadId && { leadId }),
+    // SALES only see their own follow-ups
+    ...(session.user.role === "SALES" && { createdById: session.user.id }),
   };
 
   if (range === "today") {
@@ -66,6 +71,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const body = await req.json();
   const parsed = createSchema.safeParse(body);

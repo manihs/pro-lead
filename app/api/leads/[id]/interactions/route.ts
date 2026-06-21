@@ -13,8 +13,15 @@ const schema = z.object({
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const { id } = await params;
+
+  // Verify lead belongs to this org
+  const lead = await prisma.lead.findUnique({ where: { id, organizationId: orgId } });
+  if (!lead) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
   const body = await req.json();
   const parsed = schema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });

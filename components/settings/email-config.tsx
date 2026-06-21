@@ -60,9 +60,15 @@ export default function EmailConfigManager() {
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   const fetchConfigs = async () => {
-    const res = await fetch("/api/settings/email");
-    setConfigs(await res.json());
-    setLoading(false);
+    try {
+      const res = await fetch("/api/settings/email");
+      const data = res.ok ? await res.json() : null;
+      setConfigs(Array.isArray(data) ? data : []);
+    } catch {
+      setConfigs([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { fetchConfigs(); }, []);
@@ -107,10 +113,15 @@ export default function EmailConfigManager() {
   async function handleTest() {
     setTesting(true);
     setTestResult(null);
-    const res = await fetch("/api/settings/email/test", { method: "POST" });
-    const data = await res.json();
-    setTestResult(res.ok ? { ok: true, message: "Test email sent successfully!" } : { ok: false, message: data.error });
-    setTesting(false);
+    try {
+      const res = await fetch("/api/settings/email/test", { method: "POST" });
+      const data = res.ok || res.status < 500 ? await res.json().catch(() => ({})) : {};
+      setTestResult(res.ok ? { ok: true, message: "Test email sent successfully!" } : { ok: false, message: data.error ?? "Test failed" });
+    } catch {
+      setTestResult({ ok: false, message: "Test failed" });
+    } finally {
+      setTesting(false);
+    }
   }
 
   const inputCls = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500";

@@ -7,6 +7,8 @@ import { createLeadSchema } from "@/lib/validations/lead";
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const { searchParams } = req.nextUrl;
   const page = Math.max(1, Number(searchParams.get("page") ?? 1));
@@ -15,11 +17,13 @@ export async function GET(req: NextRequest) {
   const sourceId = searchParams.get("sourceId") ?? undefined;
   const statusId = searchParams.get("statusId") ?? undefined;
   const labelId = searchParams.get("labelId") ?? undefined;
-  const assignedToId = searchParams.get("assignedToId") ?? undefined;
   const sortBy = searchParams.get("sortBy") ?? "createdAt";
   const sortDir = (searchParams.get("sortDir") ?? "desc") as "asc" | "desc";
 
   const where = {
+    organizationId: orgId,
+    // SALES role only sees their own leads
+    ...(session.user.role === "SALES" && { assignedToId: session.user.id }),
     ...(search && {
       OR: [
         { firstName: { contains: search } },
@@ -32,7 +36,6 @@ export async function GET(req: NextRequest) {
     ...(sourceId && { sourceId }),
     ...(statusId && { statusId }),
     ...(labelId && { labelId }),
-    ...(assignedToId && { assignedToId }),
   };
 
   const [leads, total] = await Promise.all([
@@ -43,7 +46,6 @@ export async function GET(req: NextRequest) {
         status: { select: { name: true, color: true } },
         label: { select: { name: true, color: true } },
         assignedTo: { select: { name: true, email: true } },
-        createdBy: { select: { name: true } },
       },
       orderBy: { [sortBy]: sortDir },
       skip: (page - 1) * limit,
@@ -52,18 +54,14 @@ export async function GET(req: NextRequest) {
     prisma.lead.count({ where }),
   ]);
 
-  return NextResponse.json({
-    leads,
-    total,
-    page,
-    limit,
-    totalPages: Math.ceil(total / limit),
-  });
+  return NextResponse.json({ leads, total, totalPages: Math.ceil(total / limit), page });
 }
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const body = await req.json();
   const parsed = createLeadSchema.safeParse(body);
@@ -71,27 +69,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });
   }
 
-  const { productIds, ...data } = parsed.data;
+  const { productIds, ...data } = parsed.data as { productIds?: string[] } & Record<string, unknown>;
 
   const lead = await prisma.lead.create({
     data: {
       ...data,
+      organizationId: orgId,
       createdById: session.user.id,
       ...(productIds?.length && {
-        products: {
-          create: productIds.map((productId) => ({ productId })),
-        },
+        products: { create: productIds.map((pid: string) => ({ productId: pid })) },
       }),
-    },
-  });
-
-  await prisma.leadHistory.create({
-    data: {
-      leadId: lead.id,
-      userId: session.user.id,
-      action: "CREATED",
-      note: "Lead created",
-    },
+    } as Parameters<typeof prisma.lead.create>[0]["data"],
   });
 
   return NextResponse.json(lead, { status: 201 });

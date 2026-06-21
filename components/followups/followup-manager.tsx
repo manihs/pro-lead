@@ -48,10 +48,15 @@ export default function FollowUpManager({ leadId }: Props) {
   });
 
   const fetchFollowUps = async () => {
-    const res = await fetch(`/api/followups?leadId=${leadId}&range=all`);
-    const data = await res.json();
-    setFollowUps(Array.isArray(data) ? data : []);
-    setLoading(false);
+    try {
+      const res = await fetch(`/api/followups?leadId=${leadId}&range=all`);
+      const data = res.ok ? await res.json() : null;
+      setFollowUps(Array.isArray(data) ? data : []);
+    } catch {
+      setFollowUps([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { fetchFollowUps(); }, [leadId]);

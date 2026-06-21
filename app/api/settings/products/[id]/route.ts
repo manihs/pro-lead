@@ -7,21 +7,25 @@ import { productSchema } from "@/lib/validations/settings";
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const { id } = await params;
   const body = await req.json();
   const parsed = productSchema.partial().safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });
 
-  const product = await prisma.product.update({ where: { id }, data: parsed.data });
+  const product = await prisma.product.update({ where: { id, organizationId: orgId }, data: parsed.data });
   return NextResponse.json(product);
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const { id } = await params;
-  await prisma.product.delete({ where: { id } });
+  await prisma.product.delete({ where: { id, organizationId: orgId } });
   return NextResponse.json({ success: true });
 }

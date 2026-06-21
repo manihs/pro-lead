@@ -20,10 +20,18 @@ export const authOptions: NextAuthOptions = {
 
         const user = await prisma.user.findUnique({
           where: { email: credentials.email },
+          include: {
+            organization: { select: { id: true, name: true, isActive: true } },
+          },
         });
 
         if (!user || !user.password) return null;
         if (!user.isActive) return null;
+
+        // Block login if org is deactivated (unless super admin)
+        if (!user.isSuperAdmin && user.organization && !user.organization.isActive) {
+          return null;
+        }
 
         const isValid = await bcrypt.compare(credentials.password, user.password);
         if (!isValid) return null;
@@ -34,6 +42,9 @@ export const authOptions: NextAuthOptions = {
           name: user.name,
           role: user.role,
           mustResetPassword: user.mustResetPassword,
+          isSuperAdmin: user.isSuperAdmin,
+          organizationId: user.organizationId,
+          organizationName: user.organization?.name ?? null,
         };
       },
     }),
@@ -44,6 +55,9 @@ export const authOptions: NextAuthOptions = {
         token.id = user.id;
         token.role = (user as { role: string }).role;
         token.mustResetPassword = (user as { mustResetPassword: boolean }).mustResetPassword;
+        token.isSuperAdmin = (user as { isSuperAdmin: boolean }).isSuperAdmin;
+        token.organizationId = (user as { organizationId: string | null }).organizationId;
+        token.organizationName = (user as { organizationName: string | null }).organizationName;
       }
       return token;
     },
@@ -52,6 +66,9 @@ export const authOptions: NextAuthOptions = {
         session.user.id = token.id as string;
         session.user.role = token.role as string;
         session.user.mustResetPassword = token.mustResetPassword as boolean;
+        session.user.isSuperAdmin = token.isSuperAdmin as boolean;
+        session.user.organizationId = token.organizationId as string | null;
+        session.user.organizationName = token.organizationName as string | null;
       }
       return session;
     },

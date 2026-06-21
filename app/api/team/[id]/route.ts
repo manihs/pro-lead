@@ -18,6 +18,8 @@ export async function PATCH(
   if (!session || session.user.role !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const { id } = await params;
   const body = await req.json();
@@ -32,7 +34,7 @@ export async function PATCH(
   }
 
   const user = await prisma.user.update({
-    where: { id },
+    where: { id, organizationId: orgId },
     data: parsed.data,
     select: { id: true, name: true, email: true, role: true, isActive: true, mustResetPassword: true, createdAt: true },
   });
@@ -48,6 +50,8 @@ export async function DELETE(
   if (!session || session.user.role !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const { id } = await params;
 
@@ -55,6 +59,6 @@ export async function DELETE(
     return NextResponse.json({ error: "Cannot delete your own account" }, { status: 400 });
   }
 
-  await prisma.user.delete({ where: { id } });
+  await prisma.user.delete({ where: { id, organizationId: orgId } });
   return NextResponse.json({ ok: true });
 }

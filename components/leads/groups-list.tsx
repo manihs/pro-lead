@@ -22,9 +22,15 @@ export default function GroupsList() {
   const [saving, setSaving] = useState(false);
 
   const fetchGroups = async () => {
-    const res = await fetch("/api/groups");
-    setGroups(await res.json());
-    setLoading(false);
+    try {
+      const res = await fetch("/api/groups");
+      const data = res.ok ? await res.json() : null;
+      setGroups(Array.isArray(data) ? data : []);
+    } catch {
+      setGroups([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { fetchGroups(); }, []);

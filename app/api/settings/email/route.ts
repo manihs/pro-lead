@@ -7,8 +7,11 @@ import { emailConfigSchema } from "@/lib/validations/settings";
 export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const configs = await prisma.emailConfig.findMany({
+    where: { organizationId: orgId },
     orderBy: { createdAt: "desc" },
     select: {
       id: true, name: true, provider: true, host: true, port: true,
@@ -24,11 +27,13 @@ export async function POST(req: NextRequest) {
   if (session.user.role !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const body = await req.json();
   const parsed = emailConfigSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });
 
-  const config = await prisma.emailConfig.create({ data: parsed.data });
+  const config = await prisma.emailConfig.create({ data: { ...parsed.data, organizationId: orgId } });
   return NextResponse.json({ ...config, password: undefined }, { status: 201 });
 }

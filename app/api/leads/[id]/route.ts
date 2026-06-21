@@ -8,11 +8,13 @@ import { updateLeadScore } from "@/lib/scoring";
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const { id } = await params;
 
   const lead = await prisma.lead.findUnique({
-    where: { id },
+    where: { id, organizationId: orgId },
     include: {
       source: true,
       status: true,
@@ -31,12 +33,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   if (!lead) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+  // SALES can only view their assigned leads
+  if (session.user.role === "SALES" && lead.assignedToId !== session.user.id) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   return NextResponse.json(lead);
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const { id } = await params;
   const body = await req.json();
@@ -47,7 +56,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const { productIds, ...data } = parsed.data;
 
-  const existing = await prisma.lead.findUnique({ where: { id } });
+  const existing = await prisma.lead.findUnique({ where: { id, organizationId: orgId } });
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const historyEntries: Array<{ field: string; oldValue: string; newValue: string }> = [];
@@ -93,9 +102,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
+
+  if (session.user.role === "SALES") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const { id } = await params;
-  await prisma.lead.delete({ where: { id } });
+  const existing = await prisma.lead.findUnique({ where: { id, organizationId: orgId } });
+  if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+  await prisma.lead.delete({ where: { id } });
   return NextResponse.json({ success: true });
 }

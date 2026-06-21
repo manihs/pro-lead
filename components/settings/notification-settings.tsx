@@ -23,8 +23,10 @@ export default function NotificationSettings() {
 
   useEffect(() => {
     fetch("/api/settings/notifications")
-      .then((r) => r.json())
-      .then((data) => { setSettings(data); setLoading(false); });
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => { if (data && !data.error) setSettings(data); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   async function handleSave() {

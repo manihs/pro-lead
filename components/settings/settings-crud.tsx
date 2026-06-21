@@ -36,9 +36,15 @@ export default function SettingsCrud({ apiPath, title, description, columns, fie
 
   const fetch_ = async () => {
     setLoading(true);
-    const res = await fetch(apiPath);
-    setItems(await res.json());
-    setLoading(false);
+    try {
+      const res = await fetch(apiPath);
+      const data = res.ok ? await res.json() : null;
+      setItems(Array.isArray(data) ? data : []);
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { fetch_(); }, [apiPath]);

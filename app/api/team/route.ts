@@ -18,8 +18,11 @@ export async function GET() {
   if (!session || session.user.role !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const users = await prisma.user.findMany({
+    where: { organizationId: orgId, isSuperAdmin: false },
     select: {
       id: true,
       name: true,
@@ -40,6 +43,8 @@ export async function POST(req: Request) {
   if (!session || session.user.role !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const orgId = session.user.organizationId;
+  if (!orgId) return NextResponse.json({ error: "No organization" }, { status: 403 });
 
   const body = await req.json();
   const parsed = createSchema.safeParse(body);
@@ -58,7 +63,7 @@ export async function POST(req: Request) {
   const hashedPassword = await bcrypt.hash(tempPassword, 10);
 
   const user = await prisma.user.create({
-    data: { name, email, role, password: hashedPassword, mustResetPassword: true },
+    data: { name, email, role, password: hashedPassword, mustResetPassword: true, organizationId: orgId },
     select: { id: true, name: true, email: true, role: true, isActive: true, mustResetPassword: true, createdAt: true },
   });
 
